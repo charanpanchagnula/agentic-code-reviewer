@@ -33,7 +33,12 @@ public class DiffParser {
             if (section.isBlank()) continue;
             try {
                 files.add(parseFileDiff(section));
-            } catch (Exception ignored) {}
+            } catch (IllegalArgumentException e) {
+                // Skip binary files and other intentionally unsupported sections
+                if (!e.getMessage().contains("binary file")) {
+                    System.err.println("[claude-review] Warning: skipping diff section: " + e.getMessage());
+                }
+            }
         }
 
         int adds = 0, dels = 0;
@@ -52,13 +57,11 @@ public class DiffParser {
         List<String> sections = new ArrayList<>();
         StringBuilder current = new StringBuilder();
         for (String line : raw.split("\n", -1)) {
-            // Trim leading whitespace (Java text blocks add common indent)
-            String trimmed = line.stripLeading();
-            if (trimmed.startsWith("diff --git ") && !current.isEmpty()) {
+            if (line.startsWith("diff --git ") && !current.isEmpty()) {
                 sections.add(current.toString());
                 current = new StringBuilder();
             }
-            current.append(trimmed).append("\n");
+            current.append(line).append("\n");
         }
         if (!current.isEmpty()) sections.add(current.toString());
         return sections;
@@ -118,7 +121,8 @@ public class DiffParser {
             } else if (line.startsWith("-") && !line.startsWith("---")) {
                 current.add(new DiffLine(LineType.REMOVED, line.substring(1), 0, oldLine++));
             } else {
-                current.add(new DiffLine(LineType.CONTEXT, line, newLine++, oldLine++));
+                String content = line.isEmpty() ? "" : line.substring(1);
+                current.add(new DiffLine(LineType.CONTEXT, content, newLine++, oldLine++));
             }
         }
         if (current != null && hunkMeta != null)
