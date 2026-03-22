@@ -27,6 +27,6 @@ public enum Severity {
         for (Severity sv : values()) {
             if (sv.value.equalsIgnoreCase(s)) return sv;
         }
-        return SUGGESTION;
+        throw new IllegalArgumentException("Unknown severity: " + s);
     }
 }

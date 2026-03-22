@@ -13,7 +13,9 @@ public record PipelineResult(
     public Map<Severity, Integer> severityCounts() {
         Map<Severity, Integer> counts = new HashMap<>();
         for (Finding f : findings) {
-            counts.merge(f.severity(), 1, Integer::sum);
+            if (f.severity() != null) {
+                counts.merge(f.severity(), 1, Integer::sum);
+            }
         }
         return counts;
     }

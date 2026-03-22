@@ -22,7 +22,7 @@ public enum FocusArea {
         for (FocusArea fa : values()) {
             if (fa.value.equalsIgnoreCase(s)) return fa;
         }
-        return SECURITY;
+        throw new IllegalArgumentException("Unknown focus area: " + s);
     }
 
     public String templateName() { return "finder-" + value + ".md"; }

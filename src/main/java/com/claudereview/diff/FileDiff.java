@@ -1,14 +1,17 @@
 package com.claudereview.diff;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record FileDiff(
-    String filePath,
-    String oldFilePath,
-    ChangeType changeType,
+    @JsonProperty("file_path") String filePath,
+    @JsonProperty("old_file_path") String oldFilePath,
+    @JsonProperty("change_type") ChangeType changeType,
     String language,
     List<Hunk> hunks,
-    String rawDiff
+    @JsonProperty("raw_diff") String rawDiff
 ) {
     /** Returns concatenated diff text suitable for sending to the LLM. */
     public String serialize() { return rawDiff != null ? rawDiff : ""; }

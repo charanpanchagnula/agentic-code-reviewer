@@ -1,8 +1,12 @@
 package com.claudereview.diff;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record DiffLine(
     LineType type,
     String content,
-    int lineNumber,
-    int oldLineNumber
+    @JsonProperty("line_number") int lineNumber,
+    @JsonProperty("old_line_number") int oldLineNumber
 ) {}
