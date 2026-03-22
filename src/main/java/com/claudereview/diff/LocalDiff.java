@@ -28,7 +28,7 @@ public class LocalDiff {
             throws IOException, InterruptedException {
         Process p = new ProcessBuilder(cmd)
             .directory(repoRoot.toFile())
-            .redirectErrorStream(false)
+            .redirectErrorStream(true)
             .start();
         String out = new String(p.getInputStream().readAllBytes());
         p.waitFor();
@@ -39,6 +39,7 @@ public class LocalDiff {
     public static String remoteUrl(Path repoRoot) throws IOException, InterruptedException {
         Process p = new ProcessBuilder("git", "remote", "get-url", "origin")
             .directory(repoRoot.toFile())
+            .redirectErrorStream(true)
             .start();
         String url = new String(p.getInputStream().readAllBytes()).strip();
         p.waitFor();
