@@ -1,6 +1,8 @@
 package com.claudereview.cmd;
 
 import picocli.CommandLine.Command;
+import picocli.CommandLine.Model.CommandSpec;
+import picocli.CommandLine.Spec;
 
 @Command(
     name = "claude-review",
@@ -15,8 +17,10 @@ import picocli.CommandLine.Command;
     }
 )
 public class RootCommand implements Runnable {
+    @Spec CommandSpec spec;
+
     @Override
     public void run() {
-        new picocli.CommandLine(this).usage(System.out);
+        spec.commandLine().usage(System.out);
     }
 }
