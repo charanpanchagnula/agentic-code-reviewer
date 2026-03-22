@@ -5,6 +5,7 @@ import java.net.URI;
 import java.net.http.*;
 import java.time.Duration;
 import java.util.*;
+import java.util.ArrayList;
 
 public class AnthropicClient {
     private static final String API_URL = "https://api.anthropic.com/v1/messages";
@@ -50,18 +51,26 @@ public class AnthropicClient {
                     throw new RuntimeException("API error: " + msg);
                 }
 
-                String text = json.path("content").get(0).path("text").asText();
+                var contentArray = json.path("content");
+                if (contentArray.isEmpty() || contentArray.get(0) == null) {
+                    throw new RuntimeException("Unexpected API response: no content block. Body: " + resp.body());
+                }
+                String text = contentArray.get(0).path("text").asText();
                 var usage = new TokenUsage(
                     json.path("usage").path("input_tokens").asInt(),
                     json.path("usage").path("output_tokens").asInt(),
                     model
                 );
                 return new Response(text, usage);
-            } catch (RuntimeException e) {
+            } catch (Exception e) {
+                if (e instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                    throw e;
+                }
                 lastErr = e;
             }
         }
-        throw lastErr != null ? (Exception) lastErr : new RuntimeException("API call failed");
+        throw lastErr != null ? lastErr : new RuntimeException("API call failed");
     }
 
     /** Extract a JSON array of findings from raw LLM output, stripping markdown fences. */
@@ -79,6 +88,15 @@ public class AnthropicClient {
         int start = raw.indexOf('['), end = raw.lastIndexOf(']');
         if (start < 0 || end < start) return List.of();
         raw = raw.substring(start, end + 1);
-        return List.of(MAPPER.readValue(raw, Finding[].class));
+        var nodes = MAPPER.readValue(raw, com.fasterxml.jackson.databind.JsonNode[].class);
+        List<Finding> results = new ArrayList<>();
+        for (var node : nodes) {
+            try {
+                results.add(MAPPER.treeToValue(node, Finding.class));
+            } catch (Exception e) {
+                System.err.println("[claude-review] Skipping finding with invalid fields: " + e.getMessage());
+            }
+        }
+        return results;
     }
 }
