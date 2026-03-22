@@ -1,5 +1,6 @@
 package com.claudereview.config;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -22,43 +23,51 @@ public class Config {
     @JsonProperty("bitbucket_token") private String bitbucketToken;
     @JsonProperty("concurrent_agents") private int concurrentAgents = 3;
 
-    // Runtime-only (not from JSON)
-    private transient String format = "markdown";
-    private transient boolean verbose = false;
-    private transient boolean memory = false;
+    // Runtime-only fields (not persisted in config file)
+    @JsonIgnore private String format = "markdown";
+    @JsonIgnore private boolean verbose = false;
+    @JsonIgnore private boolean memory = false;
 
     public static Config defaults() { return new Config(); }
 
     public static Config load(String path) {
         Config cfg = defaults();
+
+        // 1. Global config as baseline
+        String home = System.getProperty("user.home");
+        if (home != null) {
+            var global = new java.io.File(home, ".claude-review.json");
+            if (global.exists()) {
+                try {
+                    new ObjectMapper().readerForUpdating(cfg).readValue(global);
+                } catch (Exception e) {
+                    System.err.println("[claude-review] Warning: could not parse ~/.claude-review.json: " + e.getMessage());
+                }
+            }
+        }
+
+        // 2. Path-specific config overrides global
         try {
-            var file = new File(path);
+            var file = new java.io.File(path);
             if (file.exists()) {
                 new ObjectMapper().readerForUpdating(cfg).readValue(file);
             }
-        } catch (Exception ignored) {}
-
-        // Global config merge
-        String home = System.getProperty("user.home");
-        if (home != null) {
-            try {
-                var global = new File(home, ".claude-review.json");
-                if (global.exists()) new ObjectMapper().readerForUpdating(cfg).readValue(global);
-            } catch (Exception ignored) {}
+        } catch (Exception e) {
+            System.err.println("[claude-review] Warning: could not parse config " + path + ": " + e.getMessage());
         }
 
-        // Env overrides
+        // 3. Env vars always win
         applyEnv(cfg);
         return cfg;
     }
 
     private static void applyEnv(Config cfg) {
         String gh = System.getenv("GITHUB_TOKEN");
-        if (gh != null && cfg.githubToken == null) cfg.githubToken = gh;
+        if (gh != null) cfg.githubToken = gh;
         String gl = System.getenv("GITLAB_TOKEN");
-        if (gl != null && cfg.gitlabToken == null) cfg.gitlabToken = gl;
+        if (gl != null) cfg.gitlabToken = gl;
         String bb = System.getenv("BITBUCKET_TOKEN");
-        if (bb != null && cfg.bitbucketToken == null) cfg.bitbucketToken = bb;
+        if (bb != null) cfg.bitbucketToken = bb;
     }
 
     public void validate() {
@@ -70,7 +79,7 @@ public class Config {
 
     // Getters
     public int agents() { return agents; }
-    public List<FocusArea> focus() { return focus.isEmpty() ? List.of(FocusArea.values()) : focus; }
+    public List<FocusArea> focus() { return focus; }
     public String model() { return model; }
     public double confidenceThreshold() { return confidenceThreshold; }
     public String output() { return output; }
