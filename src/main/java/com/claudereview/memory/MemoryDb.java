@@ -5,7 +5,7 @@ import java.sql.*;
 import java.time.Instant;
 import java.util.*;
 
-public class MemoryDb {
+public class MemoryDb implements AutoCloseable {
     private final Connection conn;
     private final String repo;
 
@@ -39,7 +39,7 @@ public class MemoryDb {
 
     public void close() throws Exception { conn.close(); }
 
-    public void insertFinding(FindingRecord r) throws Exception {
+    public synchronized void insertFinding(FindingRecord r) throws Exception {
         try (PreparedStatement ps = conn.prepareStatement(
             "INSERT OR REPLACE INTO findings(id,repo,file,line,severity,category,description,accepted,pr_ref,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)")) {
             ps.setString(1,r.id()); ps.setString(2,repo); ps.setString(3,r.file());
@@ -50,7 +50,7 @@ public class MemoryDb {
         }
     }
 
-    public List<FindingRecord> getFindingsForFiles(List<String> files) throws Exception {
+    public synchronized List<FindingRecord> getFindingsForFiles(List<String> files) throws Exception {
         if (files == null) return queryAll();
         if (files.isEmpty()) return List.of();
         String ph = String.join(",", Collections.nCopies(files.size(), "?"));
@@ -58,7 +58,9 @@ public class MemoryDb {
             "SELECT id,file,line,severity,category,description,accepted,pr_ref FROM findings WHERE repo=? AND file IN("+ph+") ORDER BY created_at DESC LIMIT 100")) {
             ps.setString(1,repo);
             for (int i=0;i<files.size();i++) ps.setString(i+2,files.get(i));
-            return toList(ps.executeQuery());
+            try (var rs = ps.executeQuery()) {
+                return toList(rs);
+            }
         }
     }
 
@@ -66,7 +68,9 @@ public class MemoryDb {
         try (PreparedStatement ps = conn.prepareStatement(
             "SELECT id,file,line,severity,category,description,accepted,pr_ref FROM findings WHERE repo=? ORDER BY created_at DESC LIMIT 200")) {
             ps.setString(1,repo);
-            return toList(ps.executeQuery());
+            try (var rs = ps.executeQuery()) {
+                return toList(rs);
+            }
         }
     }
 
@@ -79,16 +83,17 @@ public class MemoryDb {
         return out;
     }
 
-    public boolean isFalsePositive(String file, String category, String hash) throws Exception {
+    public synchronized boolean isFalsePositive(String file, String category, String hash) throws Exception {
         try (PreparedStatement ps = conn.prepareStatement(
             "SELECT times_rejected FROM false_positives WHERE repo=? AND file=? AND category=? AND pattern_hash=?")) {
             ps.setString(1,repo); ps.setString(2,file); ps.setString(3,category); ps.setString(4,hash);
-            ResultSet rs = ps.executeQuery();
-            return rs.next() && rs.getInt(1) >= 2;
+            try (var rs = ps.executeQuery()) {
+                return rs.next() && rs.getInt(1) >= 2;
+            }
         }
     }
 
-    public void recordFalsePositive(String file, String category, String hash) throws Exception {
+    public synchronized void recordFalsePositive(String file, String category, String hash) throws Exception {
         try (PreparedStatement ps = conn.prepareStatement(
             "INSERT INTO false_positives(id,repo,file,category,pattern_hash,times_rejected,last_seen) VALUES(?,?,?,?,?,1,CURRENT_TIMESTAMP) ON CONFLICT(repo,file,category,pattern_hash) DO UPDATE SET times_rejected=times_rejected+1,last_seen=CURRENT_TIMESTAMP")) {
             ps.setString(1,shortId()); ps.setString(2,repo); ps.setString(3,file);
@@ -97,7 +102,7 @@ public class MemoryDb {
         }
     }
 
-    public void insertConsolidation(String insight, String sourceIds) throws Exception {
+    public synchronized void insertConsolidation(String insight, String sourceIds) throws Exception {
         try (PreparedStatement ps = conn.prepareStatement(
             "INSERT INTO consolidations(id,repo,insight_text,source_finding_ids,created_at) VALUES(?,?,?,?,?)")) {
             ps.setString(1,shortId()); ps.setString(2,repo);
@@ -107,13 +112,14 @@ public class MemoryDb {
         }
     }
 
-    public List<String> getRecentConsolidations(int n) throws Exception {
+    public synchronized List<String> getRecentConsolidations(int n) throws Exception {
         try (PreparedStatement ps = conn.prepareStatement(
             "SELECT insight_text FROM consolidations WHERE repo=? ORDER BY created_at DESC LIMIT ?")) {
             ps.setString(1,repo); ps.setInt(2,n);
             List<String> out = new ArrayList<>();
-            ResultSet rs = ps.executeQuery();
-            while (rs.next()) out.add(rs.getString(1));
+            try (var rs = ps.executeQuery()) {
+                while (rs.next()) out.add(rs.getString(1));
+            }
             return out;
         }
     }
@@ -125,5 +131,8 @@ public class MemoryDb {
             return HexFormat.of().formatHex(Arrays.copyOf(hash, 8));
         } catch (Exception e) { return String.valueOf(path.hashCode()); }
     }
-    private static String shortId() { return Long.toHexString(System.nanoTime()).substring(0,8); }
+    private static String shortId() {
+        String hex = Long.toHexString(System.nanoTime());
+        return hex.length() >= 8 ? hex.substring(hex.length() - 8) : hex;
+    }
 }
