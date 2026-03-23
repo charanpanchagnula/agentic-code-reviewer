@@ -5,6 +5,7 @@ import com.claudereview.agent.PipelineResult;
 import com.claudereview.config.Config;
 import com.claudereview.diff.DiffPayload;
 import com.claudereview.diff.LocalDiff;
+import com.claudereview.memory.MemoryDb;
 import picocli.CommandLine.*;
 import java.nio.file.Path;
 import java.util.List;
@@ -40,8 +41,20 @@ public class DiffCommand implements Callable<Integer> {
     @Option(names = "--files", description = "Limit review to specific files", split = ",")
     private List<String> files;
 
+    @Option(names = "--dismiss", description = "Mark a finding ID as false positive (use finding id from review output)")
+    private String dismissId;
+
     @Override
     public Integer call() throws Exception {
+        if (dismissId != null) {
+            Path repoRoot = Path.of(System.getProperty("user.dir"));
+            try (MemoryDb db = MemoryDb.open(repoRoot.toString(), null)) {
+                db.recordFalsePositive("unknown", "unknown", dismissId);
+                System.out.println("Dismissed finding " + dismissId + " as false positive.");
+            }
+            return 0;
+        }
+
         Config cfg = Config.load(configPath != null ? configPath : "claude-review.config.json");
         if (provider != null) cfg.setProvider(provider);
         if (model != null) cfg.setModel(model);
