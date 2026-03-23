@@ -27,7 +27,7 @@ public class FinderAgent {
     }
 
     public static List<Finding> filterKnown(List<Finding> findings, Set<String> knownKeys) {
-        if (knownKeys.isEmpty()) return findings;
+        if (knownKeys == null || knownKeys.isEmpty()) return findings;
         return findings.stream()
             .filter(f -> {
                 String cat = f.category() != null ? f.category().getValue() : "logic";
