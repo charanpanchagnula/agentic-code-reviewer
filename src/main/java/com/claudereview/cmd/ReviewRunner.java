@@ -15,6 +15,8 @@ import com.claudereview.output.JsonOutput;
 import com.claudereview.output.MarkdownOutput;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.function.Consumer;
 
 public class ReviewRunner {
@@ -28,13 +30,17 @@ public class ReviewRunner {
             try (MemoryDb db = MemoryDb.open(repoRoot.toString(), null)) {
                 List<String> filePaths = payload.files().stream().map(f -> f.filePath()).toList();
                 memoryContext = QueryAgent.query(db, filePaths);
-                result = Pipeline.run(payload, cfg, memoryContext, log);
+                List<MemoryDb.FindingRecord> knownRecords = db.getFindingsForFiles(filePaths);
+                Set<String> knownKeys = knownRecords.stream()
+                    .map(r -> r.file() + ":" + r.line() + ":" + r.category())
+                    .collect(Collectors.toSet());
+                result = Pipeline.run(payload, cfg, memoryContext, knownKeys, log);
                 IngestAgent.ingest(db, result.findings(), prRef);
                 ChatLanguageModel model = ModelFactory.create(cfg);
                 ConsolidationAgent.consolidate(db, cfg, model);
             }
         } else {
-            result = Pipeline.run(payload, cfg, memoryContext, log);
+            result = Pipeline.run(payload, cfg, memoryContext, Set.of(), log);
         }
         return result;
     }

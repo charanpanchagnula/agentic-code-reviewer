@@ -5,6 +5,7 @@ import com.claudereview.diff.DiffPayload;
 import com.claudereview.diff.FileDiff;
 import dev.langchain4j.model.chat.ChatLanguageModel;
 import java.util.*;
+import java.util.Set;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
@@ -26,7 +27,8 @@ public class Pipeline {
     }
 
     public static PipelineResult run(DiffPayload payload, Config cfg,
-                                      String memoryContext, Consumer<String> log) throws Exception {
+                                      String memoryContext, Set<String> knownKeys,
+                                      Consumer<String> log) throws Exception {
         long start = System.currentTimeMillis();
         ChatLanguageModel model = ModelFactory.create(cfg);
         List<FocusArea> areas = cfg.focus();
@@ -46,7 +48,7 @@ public class Pipeline {
                 futures.add(executor.submit(() -> {
                     sem.acquireUninterruptibly();
                     try {
-                        List<Finding> found = FinderAgent.run(focus, diffText, memoryContext, cfg, model);
+                        List<Finding> found = FinderAgent.run(focus, diffText, memoryContext, knownKeys, cfg, model);
                         allFindings.addAll(found);
                         log.accept("  Finder %d (%s): %d findings".formatted(idx + 1, focus, found.size()));
                     } catch (Exception e) {

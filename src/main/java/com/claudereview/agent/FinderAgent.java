@@ -5,6 +5,7 @@ import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatLanguageModel;
 import java.util.*;
+import java.util.Set;
 
 public class FinderAgent {
     private static final String SYSTEM = """
@@ -12,8 +13,8 @@ public class FinderAgent {
         No markdown fences, no explanation. Just raw JSON. If no issues: []""";
 
     public static List<Finding> run(FocusArea focus, String diffText,
-                                     String memoryContext, Config cfg,
-                                     ChatLanguageModel model) throws Exception {
+                                     String memoryContext, Set<String> knownKeys,
+                                     Config cfg, ChatLanguageModel model) throws Exception {
         String prompt = Templates.load(focus)
                 .replace("{{DIFF}}", truncate(diffText, cfg.maxTokensPerAgent() * 4 * 60 / 100));
         if (memoryContext != null && !memoryContext.isBlank())
@@ -21,7 +22,18 @@ public class FinderAgent {
 
         String raw = model.generate(SystemMessage.from(SYSTEM), UserMessage.from(prompt))
                 .content().text();
-        return filterAndValidate(Parsers.findings(raw));
+        List<Finding> validated = filterAndValidate(Parsers.findings(raw));
+        return filterKnown(validated, knownKeys);
+    }
+
+    public static List<Finding> filterKnown(List<Finding> findings, Set<String> knownKeys) {
+        if (knownKeys.isEmpty()) return findings;
+        return findings.stream()
+            .filter(f -> {
+                String cat = f.category() != null ? f.category().getValue() : "logic";
+                return !knownKeys.contains(f.file() + ":" + f.line() + ":" + cat);
+            })
+            .toList();
     }
 
     public static List<Finding> filterAndValidate(List<Finding> raw) {
