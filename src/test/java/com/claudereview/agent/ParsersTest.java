@@ -3,7 +3,7 @@ package com.claudereview.agent;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
-class AnthropicClientTest {
+class ParsersTest {
     @Test
     void parsesJsonResponse() throws Exception {
         String raw = """
@@ -12,7 +12,7 @@ class AnthropicClientTest {
               "category":"security","description":"test","confidence":0.9}]
             ```
             """;
-        var findings = AnthropicClient.extractFindings(raw);
+        var findings = Parsers.findings(raw);
         assertEquals(1, findings.size());
         assertEquals("Auth.java", findings.get(0).file());
         assertEquals(Severity.CRITICAL, findings.get(0).severity());
@@ -20,7 +20,7 @@ class AnthropicClientTest {
 
     @Test
     void handlesEmptyArray() throws Exception {
-        var findings = AnthropicClient.extractFindings("[]");
+        var findings = Parsers.findings("[]");
         assertTrue(findings.isEmpty());
     }
 
@@ -28,7 +28,7 @@ class AnthropicClientTest {
     void handlesMalformedWithPreamble() throws Exception {
         String raw = "Here are the findings:\n[{\"file\":\"A.java\",\"line\":1," +
             "\"severity\":\"high\",\"category\":\"logic\",\"description\":\"x\",\"confidence\":0.8}]";
-        var findings = AnthropicClient.extractFindings(raw);
+        var findings = Parsers.findings(raw);
         assertEquals(1, findings.size());
     }
 }

@@ -1,13 +1,12 @@
 package com.claudereview.cmd;
 
-import com.claudereview.agent.*;
+import com.claudereview.agent.Pipeline;
+import com.claudereview.agent.PipelineResult;
 import com.claudereview.config.Config;
-import com.claudereview.diff.*;
-import com.claudereview.memory.*;
-import com.claudereview.output.*;
+import com.claudereview.diff.DiffPayload;
+import com.claudereview.diff.DiffRouter;
 import picocli.CommandLine.*;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.concurrent.Callable;
 
 @Command(name = "pr", description = "Review a pull request (GitHub, GitLab, Bitbucket)")
@@ -22,7 +21,10 @@ public class PrCommand implements Callable<Integer> {
     @Option(names = "--output", description = "Output file (- for stdout)")
     private String output;
 
-    @Option(names = "--model", description = "Claude model to use")
+    @Option(names = "--provider", description = "LLM provider: anthropic (default), openai, google")
+    private String provider;
+
+    @Option(names = "--model", description = "Model name for the chosen provider")
     private String model;
 
     @Option(names = "--memory", description = "Enable memory-augmented review")
@@ -37,6 +39,7 @@ public class PrCommand implements Callable<Integer> {
     @Override
     public Integer call() throws Exception {
         Config cfg = Config.load(configPath != null ? configPath : "claude-review.config.json");
+        if (provider != null) cfg.setProvider(provider);
         if (model != null) cfg.setModel(model);
         cfg.setFormat(format);
         cfg.setMemory(memory);
@@ -54,34 +57,10 @@ public class PrCommand implements Callable<Integer> {
 
         cfg.validate();
 
-        String memoryContext = "";
-        MemoryDb db = null;
-        if (memory) {
-            db = MemoryDb.open(repoRoot.toString(), null);
-            List<String> filePaths = payload.files().stream()
-                .map(f -> f.filePath()).toList();
-            memoryContext = QueryAgent.query(db, filePaths);
-        }
-
-        PipelineResult result = Pipeline.run(payload, cfg, memoryContext,
-            msg -> System.err.println(msg));
-
-        if (memory && db != null) {
-            IngestAgent.ingest(db, result.findings(), prRef);
-            db.close();
-        }
-
         String outPath = output != null ? output : (format.equals("json") ? "-" : cfg.output());
-        writeOutput(result, format, outPath);
+        PipelineResult result = ReviewRunner.run(payload, cfg, prRef, repoRoot,
+            msg -> System.err.println(msg));
+        ReviewRunner.writeOutput(result, format, outPath);
         return 0;
-    }
-
-    private void writeOutput(PipelineResult result, String fmt, String path)
-            throws Exception {
-        switch (fmt) {
-            case "json"        -> JsonOutput.write(result, path);
-            case "annotations" -> AnnotationsOutput.write(result, path);
-            default            -> MarkdownOutput.write(result, path);
-        }
     }
 }

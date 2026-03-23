@@ -1,12 +1,11 @@
 package com.claudereview.agent;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.HashMap;
 
 public record PipelineResult(
     List<Finding> findings,
-    AggregatedUsage usage,
     int skippedCount,
     double durationSecs
 ) {

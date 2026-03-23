@@ -1,5 +1,9 @@
 package com.claudereview.agent;
+
 import com.claudereview.config.Config;
+import dev.langchain4j.data.message.SystemMessage;
+import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.model.chat.ChatLanguageModel;
 import java.util.*;
 
 public class FinderAgent {
@@ -8,14 +12,16 @@ public class FinderAgent {
         No markdown fences, no explanation. Just raw JSON. If no issues: []""";
 
     public static List<Finding> run(FocusArea focus, String diffText,
-                                     String memoryContext, Config cfg) throws Exception {
-        String template = Templates.load(focus);
-        diffText = truncate(diffText, cfg.maxTokensPerAgent() * 4 * 60 / 100);
-        String prompt = template.replace("{{DIFF}}", diffText);
+                                     String memoryContext, Config cfg,
+                                     ChatLanguageModel model) throws Exception {
+        String prompt = Templates.load(focus)
+                .replace("{{DIFF}}", truncate(diffText, cfg.maxTokensPerAgent() * 4 * 60 / 100));
         if (memoryContext != null && !memoryContext.isBlank())
             prompt = memoryContext + "\n\n" + prompt;
-        var resp = AnthropicClient.call(cfg.model(), cfg.maxTokensPerAgent(), SYSTEM, prompt);
-        return filterAndValidate(AnthropicClient.extractFindings(resp.text()));
+
+        String raw = model.generate(SystemMessage.from(SYSTEM), UserMessage.from(prompt))
+                .content().text();
+        return filterAndValidate(Parsers.findings(raw));
     }
 
     public static List<Finding> filterAndValidate(List<Finding> raw) {

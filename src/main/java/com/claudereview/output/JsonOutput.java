@@ -15,10 +15,8 @@ public class JsonOutput {
             "summary", Map.of(
                 "total", result.findings().size(),
                 "skipped", result.skippedCount(),
-                "duration_secs", result.durationSecs(),
-                "estimated_cost_usd", result.usage().estimatedCostUsd()
-            ),
-            "usage", result.usage()
+                "duration_secs", result.durationSecs()
+            )
         );
         try (Writer w = path.equals("-") ? new OutputStreamWriter(System.out) : new FileWriter(path)) {
             MAPPER.writeValue(w, report);

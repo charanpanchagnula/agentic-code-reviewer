@@ -20,10 +20,10 @@ public class MarkdownOutput {
 
         for (Map.Entry<Severity, List<Finding>> entry : bySev.entrySet()) {
             if (entry.getValue().isEmpty()) continue;
-            sb.append("### ").append(capitalize(entry.getKey().getValue())).append(" (").append(entry.getValue().size()).append(")\n\n");
+            sb.append("### ").append(OutputUtil.capitalize(entry.getKey().getValue())).append(" (").append(entry.getValue().size()).append(")\n\n");
             for (Finding f : entry.getValue()) {
                 sb.append("#### ").append(f.file()).append(":").append(f.line()).append("\n");
-                sb.append("> **").append(f.category() != null ? capitalize(f.category().getValue()) : "").append("** — ");
+                sb.append("> **").append(f.category() != null ? OutputUtil.capitalize(f.category().getValue()) : "").append("** — ");
                 sb.append(f.description()).append("\n\n");
                 if (f.suggestedFix() != null && !f.suggestedFix().isBlank()) {
                     sb.append("**Fix:** ").append(f.suggestedFix()).append("\n\n");
@@ -34,7 +34,6 @@ public class MarkdownOutput {
 
         sb.append("---\n");
         sb.append("**Total:** ").append(result.findings().size()).append(" findings");
-        sb.append(" | **Cost:** $").append("%.4f".formatted(result.usage().estimatedCostUsd()));
         sb.append(" | **Time:** ").append("%.1fs".formatted(result.durationSecs())).append("\n");
 
         try (Writer w = path.equals("-") ? new OutputStreamWriter(System.out) : new FileWriter(path)) {
@@ -42,8 +41,4 @@ public class MarkdownOutput {
         }
     }
 
-    private static String capitalize(String s) {
-        if (s == null || s.isEmpty()) return s;
-        return Character.toUpperCase(s.charAt(0)) + s.substring(1);
-    }
 }

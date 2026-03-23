@@ -31,4 +31,25 @@ class ConfigTest {
         var cfg = Config.load("/nonexistent/path.json");
         assertEquals(Config.defaults().agents(), cfg.agents());
     }
+
+    @Test
+    void validateThrowsWhenAgentsTooLow() {
+        Config cfg = Config.defaults();
+        cfg.setAgents(0);
+        assertThrows(IllegalArgumentException.class, cfg::validate);
+    }
+
+    @Test
+    void validateThrowsWhenAgentsTooHigh() {
+        Config cfg = Config.defaults();
+        cfg.setAgents(11);
+        assertThrows(IllegalArgumentException.class, cfg::validate);
+    }
+
+    @Test
+    void validatePassesForValidAgentCount() {
+        Config cfg = Config.defaults();
+        cfg.setAgents(5);
+        assertDoesNotThrow(cfg::validate);
+    }
 }

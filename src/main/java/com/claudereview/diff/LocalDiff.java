@@ -31,7 +31,8 @@ public class LocalDiff {
             .redirectErrorStream(true)
             .start();
         String out = new String(p.getInputStream().readAllBytes());
-        p.waitFor();
+        int exitCode = p.waitFor();
+        if (exitCode != 0) throw new IOException("git exited " + exitCode + ": " + out.strip());
         return DiffParser.parse(out, source);
     }
 
@@ -42,7 +43,8 @@ public class LocalDiff {
             .redirectErrorStream(true)
             .start();
         String url = new String(p.getInputStream().readAllBytes()).strip();
-        p.waitFor();
+        int exitCode = p.waitFor();
+        if (exitCode != 0) throw new IOException("git exited " + exitCode + ": " + url);
         return url;
     }
 }

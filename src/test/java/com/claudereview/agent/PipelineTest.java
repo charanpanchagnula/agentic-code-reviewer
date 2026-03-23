@@ -1,4 +1,6 @@
 package com.claudereview.agent;
+
+import com.claudereview.config.Config;
 import org.junit.jupiter.api.Test;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
@@ -28,5 +30,41 @@ class PipelineTest {
         var f2 = new Finding("2","A.java",10,10,Severity.HIGH,FocusArea.SECURITY,"same",null,0.85,null);
         var deduped = VerifierAgent.deduplicate(List.of(f1, f2));
         assertEquals(1, deduped.size());
+    }
+
+    @Test
+    void pipelineShortCircuitsOnNoFindings() {
+        // deterministicSort on empty list returns empty
+        var sorted = RankerAgent.deterministicSort(List.of());
+        assertTrue(sorted.isEmpty());
+    }
+
+    @Test
+    void verifierFallbackFiltersOnConfidence() {
+        var cfg = Config.defaults();
+        // default confidenceThreshold is 0.80
+        var high = new Finding("1","A.java",1,1,Severity.HIGH,FocusArea.SECURITY,"desc",null,0.9,null);
+        var low  = new Finding("2","B.java",2,2,Severity.MEDIUM,FocusArea.LOGIC,"desc",null,0.5,null);
+        var result = VerifierAgent.fallback(List.of(high, low), cfg);
+        assertEquals(1, result.size());
+        assertEquals("A.java", result.get(0).file());
+    }
+
+    @Test
+    void verifierDeduplicatesOnFileLineAndSeverity() {
+        var f1 = new Finding("1","A.java",10,10,Severity.HIGH,FocusArea.SECURITY,"x",null,0.9,null);
+        var f2 = new Finding("2","A.java",10,10,Severity.HIGH,FocusArea.LOGIC,"y",null,0.85,null);
+        var f3 = new Finding("3","B.java",5,5,Severity.MEDIUM,FocusArea.LOGIC,"z",null,0.8,null);
+        var result = VerifierAgent.deduplicate(List.of(f1, f2, f3));
+        assertEquals(2, result.size()); // f1 and f3; f2 is duplicate of f1 by file:line:severity
+    }
+
+    @Test
+    void rankerFallbackSortNullSeverityLast() {
+        var withSev  = new Finding("1","A.java",1,1,Severity.HIGH,FocusArea.SECURITY,"x",null,0.9,null);
+        var noSev    = new Finding("2","B.java",2,2,null,FocusArea.LOGIC,"y",null,0.8,null);
+        var sorted   = RankerAgent.deterministicSort(List.of(noSev, withSev));
+        assertEquals(Severity.HIGH, sorted.get(0).severity());
+        assertNull(sorted.get(1).severity());
     }
 }

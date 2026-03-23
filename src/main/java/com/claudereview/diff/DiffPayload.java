@@ -16,21 +16,4 @@ public record DiffPayload(
     @JsonProperty("total_deletions") int totalDeletions,
     @JsonProperty("pr_url") String prUrl
 ) {
-    /** Returns full diff text for all files. */
-    public String serializeDiff() {
-        StringBuilder sb = new StringBuilder();
-        for (FileDiff f : files) {
-            sb.append(f.serialize()).append("\n");
-        }
-        return sb.toString();
-    }
-
-    /** Returns diff text for a subset of files. */
-    public String serializeFileSubset(List<FileDiff> subset) {
-        StringBuilder sb = new StringBuilder();
-        for (FileDiff f : subset) {
-            sb.append(f.serialize()).append("\n");
-        }
-        return sb.toString();
-    }
 }

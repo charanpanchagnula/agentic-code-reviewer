@@ -1,28 +1,34 @@
 package com.claudereview.agent;
+
 import com.claudereview.config.Config;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.langchain4j.data.message.SystemMessage;
+import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.model.chat.ChatLanguageModel;
 import java.util.*;
 
 public class VerifierAgent {
     private static final String SYSTEM =
         "You are a strict code review quality controller. " +
         "Respond with ONLY valid JSON in the exact shape requested. No markdown, no explanation.";
+    private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    public static List<Finding> verify(List<Finding> findings, String diffText, Config cfg) {
+    public static List<Finding> verify(List<Finding> findings, String diffText,
+                                        Config cfg, ChatLanguageModel model) {
         if (findings.isEmpty()) return findings;
         try {
-            String template = Templates.load("verifier.md");
-            var mapper = new ObjectMapper();
-            String prompt = template
-                .replace("{{DIFF}}", diffText)
-                .replace("{{FINDINGS}}", mapper.writeValueAsString(findings))
-                .replace("{{CONFIDENCE_THRESHOLD}}", "%.2f".formatted(cfg.confidenceThreshold()));
-            var resp = AnthropicClient.call(cfg.model(), cfg.maxTokensPerAgent() * 2, SYSTEM, prompt);
-            var root = new ObjectMapper().readTree(resp.text());
+            String prompt = Templates.load("verifier.md")
+                    .replace("{{DIFF}}", diffText)
+                    .replace("{{FINDINGS}}", MAPPER.writeValueAsString(findings))
+                    .replace("{{CONFIDENCE_THRESHOLD}}", "%.2f".formatted(cfg.confidenceThreshold()));
+
+            String raw = model.generate(SystemMessage.from(SYSTEM), UserMessage.from(prompt))
+                    .content().text();
+            var root = MAPPER.readTree(raw);
             List<Finding> accepted = new ArrayList<>();
             if (root.has("accepted")) {
                 for (var node : root.get("accepted")) {
-                    try { accepted.add(mapper.treeToValue(node, Finding.class)); } catch (Exception ignored) {}
+                    try { accepted.add(MAPPER.treeToValue(node, Finding.class)); } catch (Exception ignored) {}
                 }
             }
             return accepted.isEmpty() ? fallback(findings, cfg) : accepted;
@@ -33,8 +39,8 @@ public class VerifierAgent {
 
     public static List<Finding> fallback(List<Finding> findings, Config cfg) {
         return deduplicate(findings.stream()
-            .filter(f -> f.confidence() >= cfg.confidenceThreshold())
-            .toList());
+                .filter(f -> f.confidence() >= cfg.confidenceThreshold())
+                .toList());
     }
 
     public static List<Finding> deduplicate(List<Finding> findings) {

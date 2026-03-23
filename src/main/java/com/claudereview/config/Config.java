@@ -12,11 +12,11 @@ import java.util.List;
 public class Config {
     private int agents = 4;
     private List<FocusArea> focus = List.of(FocusArea.values());
+    private String provider = "anthropic";
     private String model = "claude-haiku-4-5-20251001";
     @JsonProperty("confidence_threshold") private double confidenceThreshold = 0.80;
     private String output = "REVIEW.md";
     @JsonProperty("max_tokens_per_agent") private int maxTokensPerAgent = 4000;
-    @JsonProperty("max_cost_usd") private double maxCostUsd = 0;
     @JsonProperty("github_token") private String githubToken;
     @JsonProperty("gitlab_token") private String gitlabToken;
     @JsonProperty("gitlab_host") private String gitlabHost = "https://gitlab.com";
@@ -71,20 +71,19 @@ public class Config {
     }
 
     public void validate() {
-        if (System.getenv("ANTHROPIC_API_KEY") == null)
-            throw new IllegalStateException("ANTHROPIC_API_KEY is not set");
         if (agents < 1 || agents > 10)
             throw new IllegalArgumentException("agents must be 1–10");
+        // API key presence is checked by ModelFactory when the model is created
     }
 
     // Getters
     public int agents() { return agents; }
     public List<FocusArea> focus() { return focus; }
+    public String provider() { return provider; }
     public String model() { return model; }
     public double confidenceThreshold() { return confidenceThreshold; }
     public String output() { return output; }
     public int maxTokensPerAgent() { return maxTokensPerAgent; }
-    public double maxCostUsd() { return maxCostUsd; }
     public String githubToken() { return githubToken; }
     public String gitlabToken() { return gitlabToken; }
     public String gitlabHost() { return gitlabHost; }
@@ -98,6 +97,7 @@ public class Config {
     public void setFormat(String f) { this.format = f; }
     public void setVerbose(boolean v) { this.verbose = v; }
     public void setMemory(boolean m) { this.memory = m; }
+    public void setProvider(String p) { this.provider = p; }
     public void setModel(String m) { this.model = m; }
     public void setFocus(List<FocusArea> f) { this.focus = f; }
     public void setAgents(int a) { this.agents = a; }

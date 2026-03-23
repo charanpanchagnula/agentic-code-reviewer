@@ -1,16 +1,23 @@
 package com.claudereview.agent;
+
 import com.claudereview.config.Config;
 import com.claudereview.diff.DiffPayload;
 import com.claudereview.diff.FileDiff;
+import dev.langchain4j.model.chat.ChatLanguageModel;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 public class Pipeline {
     private static final Map<String, double[]> PRICES = Map.of(
-        "claude-haiku-4-5-20251001", new double[]{0.80, 4.00},
-        "claude-sonnet-4-6",         new double[]{3.00, 15.00},
-        "claude-opus-4-6",           new double[]{15.00, 75.00}
+        "claude-haiku-4-5-20251001", new double[]{0.80,  4.00},
+        "claude-sonnet-4-6",         new double[]{3.00,  15.00},
+        "claude-opus-4-6",           new double[]{15.00, 75.00},
+        "gpt-4o",                    new double[]{2.50,  10.00},
+        "gpt-4o-mini",               new double[]{0.15,   0.60},
+        "gemini-1.5-pro",            new double[]{1.25,   5.00},
+        "gemini-1.5-flash",          new double[]{0.075,  0.30}
     );
 
     public static double computeCost(int inputTokens, int outputTokens, String model) {
@@ -21,12 +28,13 @@ public class Pipeline {
     public static PipelineResult run(DiffPayload payload, Config cfg,
                                       String memoryContext, Consumer<String> log) throws Exception {
         long start = System.currentTimeMillis();
+        ChatLanguageModel model = ModelFactory.create(cfg);
         List<FocusArea> areas = cfg.focus();
         log.accept("Running %d finder agents...".formatted(areas.size()));
 
         List<List<FileDiff>> splits = splitForAgents(payload.files(), areas.size());
         List<Finding> allFindings = Collections.synchronizedList(new ArrayList<>());
-        List<TokenUsage> usages = Collections.synchronizedList(new ArrayList<>());
+        AtomicInteger failureCount = new AtomicInteger(0);
 
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             Semaphore sem = new Semaphore(cfg.concurrentAgents());
@@ -38,10 +46,11 @@ public class Pipeline {
                 futures.add(executor.submit(() -> {
                     sem.acquireUninterruptibly();
                     try {
-                        List<Finding> found = FinderAgent.run(focus, diffText, memoryContext, cfg);
+                        List<Finding> found = FinderAgent.run(focus, diffText, memoryContext, cfg, model);
                         allFindings.addAll(found);
                         log.accept("  Finder %d (%s): %d findings".formatted(idx + 1, focus, found.size()));
                     } catch (Exception e) {
+                        failureCount.incrementAndGet();
                         log.accept("  Finder %d (%s) failed: %s".formatted(idx + 1, focus, e.getMessage()));
                     } finally { sem.release(); }
                     return null;
@@ -50,28 +59,24 @@ public class Pipeline {
             for (Future<?> f : futures) { try { f.get(); } catch (Exception e) { log.accept("Agent error: " + e.getMessage()); } }
         }
 
+        if (failureCount.get() == areas.size()) {
+            throw new RuntimeException("All %d finder agents failed — check API key and model config".formatted(areas.size()));
+        }
+
         if (allFindings.isEmpty()) {
             log.accept("No findings.");
-            return new PipelineResult(List.of(), aggregate(usages, cfg.model()), 0,
-                (System.currentTimeMillis() - start) / 1000.0);
+            return new PipelineResult(List.of(), 0, (System.currentTimeMillis() - start) / 1000.0);
         }
 
         String fullDiff = payload.files().stream()
-            .map(f -> f.rawDiff() != null ? f.rawDiff() : "")
-            .reduce("", String::concat);
-        List<Finding> accepted = VerifierAgent.verify(new ArrayList<>(allFindings), fullDiff, cfg);
-        List<Finding> ranked = RankerAgent.rank(accepted, fullDiff, cfg);
+                .map(f -> f.rawDiff() != null ? f.rawDiff() : "")
+                .reduce("", String::concat);
+        List<Finding> accepted = VerifierAgent.verify(new ArrayList<>(allFindings), fullDiff, cfg, model);
+        List<Finding> ranked = RankerAgent.rank(accepted, fullDiff, cfg, model);
 
         double secs = (System.currentTimeMillis() - start) / 1000.0;
-        AggregatedUsage usage = aggregate(usages, cfg.model());
-        log.accept("Done. Cost: $%.4f | Time: %.1fs".formatted(usage.estimatedCostUsd(), secs));
-        return new PipelineResult(ranked, usage, allFindings.size() - accepted.size(), secs);
-    }
-
-    private static AggregatedUsage aggregate(List<TokenUsage> usages, String model) {
-        int in = 0, out = 0;
-        for (TokenUsage u : usages) { in += u.inputTokens(); out += u.outputTokens(); }
-        return new AggregatedUsage(new ArrayList<>(usages), in, out, computeCost(in, out, model));
+        log.accept("Done. Time: %.1fs".formatted(secs));
+        return new PipelineResult(ranked, allFindings.size() - accepted.size(), secs);
     }
 
     private static List<List<FileDiff>> splitForAgents(List<FileDiff> files, int n) {

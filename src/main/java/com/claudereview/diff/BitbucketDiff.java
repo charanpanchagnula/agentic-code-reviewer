@@ -10,14 +10,6 @@ public class BitbucketDiff {
     private static final Pattern PR_URL = Pattern.compile(
         "bitbucket\\.org/([^/]+)/([^/]+)/pull-requests/(\\d+)");
 
-    private static final HttpClient HTTP_CLIENT = HttpClient.newHttpClient();
-
-    private static void checkStatus(HttpResponse<String> resp, String context) throws IOException {
-        if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-            throw new IOException(context + " failed (" + resp.statusCode() + "): " + resp.body());
-        }
-    }
-
     public static DiffPayload fetch(String prUrl, String token) throws Exception {
         Matcher m = PR_URL.matcher(prUrl);
         if (!m.find()) throw new IllegalArgumentException("Not a Bitbucket PR URL: " + prUrl);
@@ -36,8 +28,8 @@ public class BitbucketDiff {
             metaBuilder.header("Authorization", auth);
         }
         var metaReq = metaBuilder.build();
-        var metaResp = HTTP_CLIENT.send(metaReq, HttpResponse.BodyHandlers.ofString());
-        checkStatus(metaResp, "Bitbucket PR metadata");
+        var metaResp = HttpUtil.CLIENT.send(metaReq, HttpResponse.BodyHandlers.ofString());
+        HttpUtil.checkStatus(metaResp, "Bitbucket PR metadata");
         var meta = mapper.readTree(metaResp.body());
 
         var diffBuilder = HttpRequest.newBuilder(URI.create(diffUrl));
@@ -46,8 +38,8 @@ public class BitbucketDiff {
             diffBuilder.header("Authorization", auth);
         }
         var diffReq = diffBuilder.build();
-        var diffResp = HTTP_CLIENT.send(diffReq, HttpResponse.BodyHandlers.ofString());
-        checkStatus(diffResp, "Bitbucket PR diff");
+        var diffResp = HttpUtil.CLIENT.send(diffReq, HttpResponse.BodyHandlers.ofString());
+        HttpUtil.checkStatus(diffResp, "Bitbucket PR diff");
 
         DiffPayload payload = DiffParser.parse(diffResp.body(), "bitbucket-pr");
 

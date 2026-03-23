@@ -20,7 +20,7 @@ class FinderAgentTest {
                "description":"NPE risk","confidence":0.3}
             ]
             """;
-        var findings = FinderAgent.filterAndValidate(AnthropicClient.extractFindings(raw));
+        var findings = FinderAgent.filterAndValidate(Parsers.findings(raw));
         assertEquals(1, findings.size());
         assertEquals("A.java", findings.get(0).file());
     }

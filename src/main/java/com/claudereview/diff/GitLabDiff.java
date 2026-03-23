@@ -10,14 +10,6 @@ public class GitLabDiff {
     private static final Pattern MR_URL = Pattern.compile(
         "/([^/]+)/([^/]+)/-/merge_requests/(\\d+)");
 
-    private static final HttpClient HTTP_CLIENT = HttpClient.newHttpClient();
-
-    private static void checkStatus(HttpResponse<String> resp, String context) throws IOException {
-        if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-            throw new IOException(context + " failed (" + resp.statusCode() + "): " + resp.body());
-        }
-    }
-
     public static DiffPayload fetch(String mrUrl, String token, String gitlabHost) throws Exception {
         Matcher m = MR_URL.matcher(mrUrl);
         if (!m.find()) throw new IllegalArgumentException("Not a GitLab MR URL: " + mrUrl);
@@ -32,16 +24,16 @@ public class GitLabDiff {
         var metaBuilder = HttpRequest.newBuilder(URI.create(apiBase));
         if (token != null) metaBuilder.header("PRIVATE-TOKEN", token);
         var metaReq = metaBuilder.build();
-        var metaResp = HTTP_CLIENT.send(metaReq, HttpResponse.BodyHandlers.ofString());
-        checkStatus(metaResp, "GitLab MR metadata");
+        var metaResp = HttpUtil.CLIENT.send(metaReq, HttpResponse.BodyHandlers.ofString());
+        HttpUtil.checkStatus(metaResp, "GitLab MR metadata");
         var meta = mapper.readTree(metaResp.body());
 
         // Fetch unified diff
         var diffBuilder = HttpRequest.newBuilder(URI.create(apiBase + "/diffs?unidiff=true"));
         if (token != null) diffBuilder.header("PRIVATE-TOKEN", token);
         var diffReq = diffBuilder.build();
-        var diffResp = HTTP_CLIENT.send(diffReq, HttpResponse.BodyHandlers.ofString());
-        checkStatus(diffResp, "GitLab MR diffs");
+        var diffResp = HttpUtil.CLIENT.send(diffReq, HttpResponse.BodyHandlers.ofString());
+        HttpUtil.checkStatus(diffResp, "GitLab MR diffs");
 
         // GitLab returns a JSON array of diffs; concatenate raw_diff fields
         var diffsNode = mapper.readTree(diffResp.body());

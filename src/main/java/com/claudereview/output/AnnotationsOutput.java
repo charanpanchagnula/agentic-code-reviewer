@@ -17,7 +17,7 @@ public class AnnotationsOutput {
                 "end_line", f.endLine() > 0 ? f.endLine() : f.line(),
                 "annotation_level", githubLevel(f.severity()),
                 "message", f.description() + (f.suggestedFix() != null ? "\n\nFix: " + f.suggestedFix() : ""),
-                "title", (f.category() != null ? capitalize(f.category().getValue()) : "Finding") + " — " + f.severity().getValue()
+                "title", (f.category() != null ? OutputUtil.capitalize(f.category().getValue()) : "Finding") + " — " + (f.severity() != null ? f.severity().getValue() : "unknown")
             ));
         }
         try (Writer w = path.equals("-") ? new OutputStreamWriter(System.out) : new FileWriter(path)) {
@@ -34,8 +34,4 @@ public class AnnotationsOutput {
         };
     }
 
-    private static String capitalize(String s) {
-        if (s == null || s.isEmpty()) return s;
-        return Character.toUpperCase(s.charAt(0)) + s.substring(1);
-    }
 }
