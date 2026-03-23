@@ -10,10 +10,11 @@ import java.util.List;
 public class ConsolidationAgent {
     private static final String SYSTEM =
         "You are analyzing code review history to find patterns. Respond with a JSON array of insight strings.";
+    private static final int THRESHOLD = 5;
 
     public static void consolidate(MemoryDb db, Config cfg, ChatLanguageModel model) throws Exception {
         List<MemoryDb.FindingRecord> all = db.getFindingsForFiles(null);
-        if (all.size() < 10) return;
+        if (all.size() < THRESHOLD) return;
 
         String data = all.stream()
                 .map(r -> "%s|%s|%s|%s".formatted(r.file(), r.severity(), r.category(), r.description()))
@@ -28,6 +29,8 @@ public class ConsolidationAgent {
             List<String> insights = mapper.readValue(
                     raw, mapper.getTypeFactory().constructCollectionType(List.class, String.class));
             for (String insight : insights) db.insertConsolidation(insight, "[]");
-        } catch (Exception ignored) {}
+        } catch (Exception e) {
+            System.err.println("[claude-review] ConsolidationAgent: failed to parse insights — " + e.getMessage());
+        }
     }
 }
