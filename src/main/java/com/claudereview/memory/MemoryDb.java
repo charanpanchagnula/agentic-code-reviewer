@@ -50,6 +50,15 @@ public class MemoryDb implements AutoCloseable {
         }
     }
 
+    public synchronized boolean isDuplicate(String file, int line, String category) throws Exception {
+        try (PreparedStatement ps = conn.prepareStatement(
+            "SELECT 1 FROM findings WHERE repo=? AND file=? AND line=? AND category=? LIMIT 1")) {
+            ps.setString(1, repo); ps.setString(2, file);
+            ps.setInt(3, line);    ps.setString(4, category);
+            try (var rs = ps.executeQuery()) { return rs.next(); }
+        }
+    }
+
     public synchronized List<FindingRecord> getFindingsForFiles(List<String> files) throws Exception {
         if (files == null) return queryAll();
         if (files.isEmpty()) return List.of();

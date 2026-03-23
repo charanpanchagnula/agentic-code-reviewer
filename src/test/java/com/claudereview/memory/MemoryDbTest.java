@@ -30,4 +30,19 @@ class MemoryDbTest {
         db.recordFalsePositive("f.java","security","hash1");
         assertTrue(db.isFalsePositive("f.java","security","hash1"));
     }
+
+    @Test
+    void duplicateFindingIsNotInsertedTwice() throws Exception {
+        var r = new MemoryDb.FindingRecord("id1","Foo.java",10,"critical","security","SQL injection",true,"pr/1");
+        db.insertFinding(r);
+        db.insertFinding(r); // same id — INSERT OR REPLACE covers this but count should still be 1
+        assertEquals(1, db.getFindingsForFiles(List.of("Foo.java")).size());
+    }
+
+    @Test
+    void isDuplicateReturnsTrueForSameFileLineCategory() throws Exception {
+        db.insertFinding(new MemoryDb.FindingRecord("id1","Foo.java",10,"critical","security","desc",true,"pr/1"));
+        assertTrue(db.isDuplicate("Foo.java", 10, "security"));
+        assertFalse(db.isDuplicate("Foo.java", 99, "security"));
+    }
 }
