@@ -1,7 +1,9 @@
 package com.claudereview.cmd;
 
+import com.claudereview.agent.ModelFactory;
 import com.claudereview.agent.Pipeline;
 import com.claudereview.agent.PipelineResult;
+import dev.langchain4j.model.chat.ChatLanguageModel;
 import com.claudereview.config.Config;
 import com.claudereview.diff.DiffPayload;
 import com.claudereview.memory.ConsolidationAgent;
@@ -28,7 +30,7 @@ public class ReviewRunner {
                 memoryContext = QueryAgent.query(db, filePaths);
                 result = Pipeline.run(payload, cfg, memoryContext, log);
                 IngestAgent.ingest(db, result.findings(), prRef);
-                dev.langchain4j.model.chat.ChatLanguageModel model = com.claudereview.agent.ModelFactory.create(cfg);
+                ChatLanguageModel model = ModelFactory.create(cfg);
                 ConsolidationAgent.consolidate(db, cfg, model);
             }
         } else {
