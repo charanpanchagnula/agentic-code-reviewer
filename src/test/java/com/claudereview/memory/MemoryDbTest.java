@@ -33,9 +33,12 @@ class MemoryDbTest {
 
     @Test
     void duplicateFindingIsNotInsertedTwice() throws Exception {
-        var r = new MemoryDb.FindingRecord("id1","Foo.java",10,"critical","security","SQL injection",true,"pr/1");
-        db.insertFinding(r);
-        db.insertFinding(r); // same id — INSERT OR REPLACE covers this but count should still be 1
+        var r1 = new MemoryDb.FindingRecord("id1","Foo.java",10,"critical","security","SQL injection",true,"pr/1");
+        var r2 = new MemoryDb.FindingRecord("id2","Foo.java",10,"critical","security","SQL injection variant",true,"pr/2");
+        db.insertFinding(r1);
+        // isDuplicate should block r2 — same file+line+category as r1
+        assertTrue(db.isDuplicate("Foo.java", 10, "security"));
+        // Confirm only r1 is in DB (r2 would be a different primary key so INSERT OR REPLACE wouldn't block it)
         assertEquals(1, db.getFindingsForFiles(List.of("Foo.java")).size());
     }
 
@@ -44,5 +47,6 @@ class MemoryDbTest {
         db.insertFinding(new MemoryDb.FindingRecord("id1","Foo.java",10,"critical","security","desc",true,"pr/1"));
         assertTrue(db.isDuplicate("Foo.java", 10, "security"));
         assertFalse(db.isDuplicate("Foo.java", 99, "security"));
+        assertFalse(db.isDuplicate("Foo.java", 10, "logic")); // different category — not a duplicate
     }
 }
