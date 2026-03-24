@@ -21,7 +21,7 @@ dependency-reduced-pom.xml
 Thumbs.db
 
 # Tool runtime files
-.claude-review/
+.agentic-code-reviewer/
 REVIEW.md
 review-*.json
 review-*.md

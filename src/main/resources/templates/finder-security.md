@@ -8,6 +8,28 @@ SSRF, XXE, open redirect, missing input validation on user-controlled data, inse
 direct object reference, unsafe use of eval/exec, missing rate limiting on sensitive endpoints,
 JWT issues (algorithm confusion, no expiry check), missing HTTPS enforcement.
 
+Language-specific patterns to watch for (apply your language knowledge to find these):
+- Java/Kotlin: XML parsing factories without XXE protection disabled, Java native deserialization
+  of untrusted bytes (binary object deserialization), Spring/JPA model binding that exposes
+  sensitive fields to mass assignment, JNDI lookup with user-controlled input (log4shell pattern),
+  building SQL or LDAP queries via string concatenation instead of parameterized statements
+- Python: binary/object deserialization of untrusted input (e.g. unsafe serialization formats),
+  YAML parsing in unsafe mode on untrusted data, subprocess or shell invocation with
+  user-controlled strings, server-side template injection via format strings or dynamic rendering,
+  debug mode enabled in web framework config
+- JavaScript/TypeScript: prototype pollution via unchecked object merging with user data,
+  catastrophic ReDoS from user-supplied regex input, shell command spawning with unsanitized
+  user input, bypassing safe DOM APIs to inject raw HTML content, missing schema validation
+  on JSON parsed from untrusted sources
+- Go: misuse of the unsafe package, using the text template engine instead of the HTML template
+  engine for HTML output (XSS), passing user-controlled values into OS command arguments,
+  TLS verification disabled in HTTP clients
+- PHP: loose type comparisons (==) on security-sensitive values, dynamic file inclusion with
+  user input, superglobal extraction into scope, native deserialization of user data
+- Ruby: dynamic method dispatch with user-controlled method names, YAML deserialization in
+  unsafe mode, ActiveRecord parameter binding without strong parameters, kernel/IO open()
+  with user input enabling shell injection
+
 Do NOT report: logic bugs, performance issues, style issues, or non-security concerns.
 
 DIFF TO REVIEW:
@@ -28,7 +50,7 @@ Empty array [] if no issues found.
 JSON schema for each finding:
 [
   {
-    "file": "relative/path/to/file.go",
+    "file": "relative/path/to/file.ext",
     "line": 42,
     "end_line": 45,
     "severity": "critical|high|medium|suggestion",

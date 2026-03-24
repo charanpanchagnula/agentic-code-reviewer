@@ -28,7 +28,7 @@ Empty array [] if no issues found.
 JSON schema for each finding:
 [
   {
-    "file": "relative/path/to/file.go",
+    "file": "relative/path/to/file.ext",
     "line": 42,
     "end_line": 80,
     "severity": "high|medium|suggestion",

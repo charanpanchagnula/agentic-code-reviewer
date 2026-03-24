@@ -31,7 +31,7 @@ Empty array [] if no issues found.
 JSON schema for each finding:
 [
   {
-    "file": "relative/path/to/file.ts",
+    "file": "relative/path/to/file.ext",
     "line": 42,
     "end_line": 45,
     "severity": "critical|high|medium|suggestion",
