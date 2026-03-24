@@ -111,4 +111,14 @@ public class UserService {
     public boolean checkAdminPassword(String input) {
         return ADMIN_PASSWORD.equals(input);
     }
+
+    // Unvalidated redirect: attacker can supply arbitrary URL
+    public String buildRedirectUrl(String userSuppliedPath) {
+        return "https://app.example.com" + userSuppliedPath;
+    }
+
+    // Logging sensitive data: password written to log
+    public void auditLogin(String username, String password) {
+        System.out.println("[AUDIT] login attempt: " + username + " / " + password);
+    }
 }

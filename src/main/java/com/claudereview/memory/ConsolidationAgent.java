@@ -23,7 +23,7 @@ public class ConsolidationAgent {
                 "Return a JSON array of plain-English insight strings.\n\nFindings:\n" + data;
 
         String raw = model.generate(SystemMessage.from(SYSTEM), UserMessage.from(prompt))
-                .content().text();
+                .content().text().trim().replaceAll("(?s)^```[a-zA-Z]*\\n?", "").replaceAll("```$", "").trim();
         var mapper = new ObjectMapper();
         try {
             List<String> insights = mapper.readValue(
