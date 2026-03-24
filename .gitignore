@@ -25,3 +25,6 @@ Thumbs.db
 REVIEW.md
 review-*.json
 review-*.md
+
+# Example scratch files (for local testing only)
+src/main/java/com/claudereview/example/
