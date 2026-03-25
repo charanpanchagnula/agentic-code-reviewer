@@ -29,11 +29,14 @@ public class Config {
     @JsonProperty("gitlab_host") private String gitlabHost = "https://gitlab.com";
     @JsonProperty("bitbucket_token") private String bitbucketToken;
     @JsonProperty("concurrent_agents") private int concurrentAgents = 3;
+    private String profile = "balanced";
+    @JsonProperty("base_branch") private String baseBranch = "main";
 
     // Runtime-only fields (not persisted in config file)
     @JsonIgnore private String format = "markdown";
     @JsonIgnore private boolean verbose = false;
     @JsonIgnore private boolean memory = false;
+    @JsonIgnore private boolean incremental = false;
 
     /**
      * Returns a new {@code Config} populated entirely with default values.
@@ -98,7 +101,37 @@ public class Config {
     public void validate() {
         if (agents < 1 || agents > 10)
             throw new IllegalArgumentException("agents must be 1–10");
+        if (!List.of("strict", "balanced", "lenient").contains(profile))
+            throw new IllegalArgumentException("profile must be strict, balanced, or lenient");
         // API key presence is checked by ModelFactory when the model is created
+    }
+
+    /**
+     * Returns the effective confidence threshold after applying the active profile.
+     * {@code strict} lowers the bar (more findings), {@code lenient} raises it.
+     *
+     * @return adjusted confidence threshold in the range [0, 1]
+     */
+    public double effectiveConfidenceThreshold() {
+        return switch (profile) {
+            case "strict"  -> Math.max(0.0, confidenceThreshold - 0.15);
+            case "lenient" -> Math.min(1.0, confidenceThreshold + 0.10);
+            default        -> confidenceThreshold;
+        };
+    }
+
+    /**
+     * Returns a brief instruction line injected into agent prompts to express the
+     * active review profile. Returns an empty string for {@code balanced}.
+     *
+     * @return profile context string for prompt injection
+     */
+    public String profileContext() {
+        return switch (profile) {
+            case "strict"  -> "## Review Profile: Strict\nBe thorough. Flag anything that could realistically be a problem, even under uncertainty. Prefer false positives over missed issues.\n";
+            case "lenient" -> "## Review Profile: Lenient\nFocus only on clear, high-confidence issues. Skip minor concerns, style observations, and uncertain findings.\n";
+            default        -> "";
+        };
     }
 
     // Getters
@@ -139,6 +172,12 @@ public class Config {
     /** @return maximum number of agent LLM calls allowed to run concurrently */
     public int concurrentAgents() { return concurrentAgents; }
 
+    /** @return the review profile: {@code "strict"}, {@code "balanced"}, or {@code "lenient"} */
+    public String profile() { return profile; }
+
+    /** @return the base branch name used for branch-context git operations */
+    public String baseBranch() { return baseBranch; }
+
     /** @return the output format (e.g. {@code "markdown"}, {@code "json"}, {@code "annotations"}) */
     public String format() { return format; }
 
@@ -147,6 +186,9 @@ public class Config {
 
     /** @return {@code true} if memory-augmented review is enabled */
     public boolean memory() { return memory; }
+
+    /** @return {@code true} if incremental mode is enabled (skip recently reviewed files) */
+    public boolean incremental() { return incremental; }
 
     // Setters for CLI flag injection
 
@@ -170,6 +212,27 @@ public class Config {
      * @param m {@code true} to enable memory
      */
     public void setMemory(boolean m) { this.memory = m; }
+
+    /**
+     * Sets the review profile.
+     *
+     * @param p the profile: {@code "strict"}, {@code "balanced"}, or {@code "lenient"}
+     */
+    public void setProfile(String p) { this.profile = p; }
+
+    /**
+     * Sets the base branch name for branch-context gathering.
+     *
+     * @param b the branch name (e.g. {@code "main"})
+     */
+    public void setBaseBranch(String b) { this.baseBranch = b; }
+
+    /**
+     * Enables or disables incremental review mode.
+     *
+     * @param i {@code true} to skip files reviewed within the last 24 hours
+     */
+    public void setIncremental(boolean i) { this.incremental = i; }
 
     /**
      * Overrides the LLM provider.

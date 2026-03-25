@@ -35,7 +35,7 @@ public class VerifierAgent {
             String prompt = Templates.load("verifier.md")
                     .replace("{{DIFF}}", diffText)
                     .replace("{{FINDINGS}}", MAPPER.writeValueAsString(findings))
-                    .replace("{{CONFIDENCE_THRESHOLD}}", "%.2f".formatted(cfg.confidenceThreshold()));
+                    .replace("{{CONFIDENCE_THRESHOLD}}", "%.2f".formatted(cfg.effectiveConfidenceThreshold()));
 
             String raw = model.generate(SystemMessage.from(SYSTEM), UserMessage.from(prompt))
                     .content().text();
@@ -61,7 +61,7 @@ public class VerifierAgent {
      */
     public static List<Finding> fallback(List<Finding> findings, Config cfg) {
         return deduplicate(findings.stream()
-                .filter(f -> f.confidence() >= cfg.confidenceThreshold())
+                .filter(f -> f.confidence() >= cfg.effectiveConfidenceThreshold())
                 .toList());
     }
 

@@ -22,7 +22,9 @@ public class MemoryDb implements AutoCloseable {
         "CREATE TABLE IF NOT EXISTS consolidations (id TEXT PRIMARY KEY, repo TEXT NOT NULL, insight_text TEXT NOT NULL, source_finding_ids TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
         "CREATE TABLE IF NOT EXISTS false_positives (id TEXT PRIMARY KEY, repo TEXT NOT NULL, file TEXT NOT NULL, category TEXT NOT NULL, pattern_hash TEXT NOT NULL, times_rejected INTEGER NOT NULL DEFAULT 1, last_seen TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(repo,file,category,pattern_hash))",
         "CREATE INDEX IF NOT EXISTS idx_findings_repo_file ON findings(repo,file)",
-        "CREATE INDEX IF NOT EXISTS idx_fp_hash ON false_positives(repo,pattern_hash)"
+        "CREATE INDEX IF NOT EXISTS idx_fp_hash ON false_positives(repo,pattern_hash)",
+        "CREATE TABLE IF NOT EXISTS file_review_log (repo TEXT NOT NULL, file TEXT NOT NULL, reviewed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+        "CREATE INDEX IF NOT EXISTS idx_frl_repo_file ON file_review_log(repo,file)"
     };
 
     /**
@@ -214,6 +216,38 @@ public class MemoryDb implements AutoCloseable {
                 while (rs.next()) out.add(rs.getString(1));
             }
             return out;
+        }
+    }
+
+    /**
+     * Records that the given file was reviewed right now, for use by incremental mode.
+     *
+     * @param file the file path
+     * @throws Exception on SQL errors
+     */
+    public synchronized void logFileReviewed(String file) throws Exception {
+        try (PreparedStatement ps = conn.prepareStatement(
+            "INSERT INTO file_review_log(repo,file) VALUES(?,?)")) {
+            ps.setString(1, repo); ps.setString(2, file);
+            ps.executeUpdate();
+        }
+    }
+
+    /**
+     * Returns {@code true} if the given file was reviewed within the last {@code hoursBack}
+     * hours, used by incremental mode to skip recently reviewed files.
+     *
+     * @param file      the file path
+     * @param hoursBack how many hours to look back
+     * @return {@code true} if a review was logged within the window
+     * @throws Exception on SQL errors
+     */
+    public synchronized boolean wasRecentlyReviewed(String file, int hoursBack) throws Exception {
+        try (PreparedStatement ps = conn.prepareStatement(
+            "SELECT 1 FROM file_review_log WHERE repo=? AND file=? AND reviewed_at > datetime('now',?) LIMIT 1")) {
+            ps.setString(1, repo); ps.setString(2, file);
+            ps.setString(3, "-" + hoursBack + " hours");
+            try (var rs = ps.executeQuery()) { return rs.next(); }
         }
     }
 

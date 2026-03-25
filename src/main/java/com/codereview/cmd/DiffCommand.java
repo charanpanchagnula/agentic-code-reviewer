@@ -45,6 +45,15 @@ public class DiffCommand implements Callable<Integer> {
     @Option(names = "--files", description = "Limit review to specific files", split = ",")
     private List<String> files;
 
+    @Option(names = "--profile", description = "Review profile: strict, balanced (default), lenient")
+    private String profile;
+
+    @Option(names = "--base-branch", description = "Base branch for branch-context gathering (default: main)")
+    private String baseBranch;
+
+    @Option(names = "--incremental", description = "Skip files reviewed within the last 24 hours (requires --memory)")
+    private boolean incremental;
+
     @Option(names = "--dismiss", description = "Mark a finding ID as false positive (use finding id from review output)")
     private String dismissId;
 
@@ -69,8 +78,11 @@ public class DiffCommand implements Callable<Integer> {
         Config cfg = Config.load(configPath != null ? configPath : "agentic-code-reviewer.config.json");
         if (provider != null) cfg.setProvider(provider);
         if (model != null) cfg.setModel(model);
+        if (profile != null) cfg.setProfile(profile);
+        if (baseBranch != null) cfg.setBaseBranch(baseBranch);
         cfg.setFormat(format);
         cfg.setMemory(memory);
+        cfg.setIncremental(incremental);
 
         Path repoRoot = Path.of(System.getProperty("user.dir"));
         DiffPayload payload;
